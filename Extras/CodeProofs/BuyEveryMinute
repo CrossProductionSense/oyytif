@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+# Jackrabbit Relay
+# 2021 Copyright © Robert APM Darin
+# All rights reserved unconditionally.
+
+import sys
+sys.path.append('/home/GitHub/JackrabbitRelay/Base/Library')
+import os
+import json
+import time
+
+import JRRsupport
+import JackrabbitRelay as JRR
+
+NewOrder={"Recipe":"BuyEveryMinute Conditional","Action":"Buy","Exchange":"mimic","Market":"spot","Account":"Kraken04","Asset":"ARB/USD","USD":"10","OrderType":"Market","Conditional":"Yes","Direction":"Long","SellAction":"Sell","TakeProfit":"2%" }
+
+def PushOrder(NewOrder):
+    try:
+        relay=JRR.JackrabbitRelay(payload=json.dumps(NewOrder),NoIdentityVerification=True,RaiseError=True)
+        relay.Order['Identity']=relay.Active['Identity']
+
+        # Feed the new order to Relay
+        result=relay.SendWebhook(relay.Order)
+        oid=relay.GetOrderID(result)
+        if oid!=None:
+            bal=relay.GetBalance(Base=relay.Order['Asset'].split('/')[0])
+            detail=relay.GetOrderDetails(id=oid,symbol=relay.Order['Asset'])
+            print(f"{relay.Order['Asset']:10} {oid:>16} {round(detail['Price'],8):16.8f} {round(bal,8):16.8f}")
+    except Exception as err:
+        print(err)
+
+###
+### Main driver
+###
+
+def main():
+    while True:
+        PushOrder(NewOrder)
+        JRRsupport.ElasticSleep(60)
+
+if __name__ == '__main__':
+    main()

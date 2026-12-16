@@ -1,0 +1,61 @@
+#!/bin/bash
+
+cd /home/GitHub/JackrabbitRelay
+
+BaseDir="/home/JackrabbitRelay2"
+
+# Make sure virtual environment is active
+
+if [ -d "/home/RAPMD" ] ; then
+    source /home/RAPMD/bin/activate
+fi
+
+pip3=`which pip3`
+if [ "x$pip3" == "x" ] ; then
+    echo PIP3 not installed. Please install it first, then re-run this script.
+    exit 1
+fi
+
+stat=`which stat`
+if [ "x$stat" == "x" ] ; then
+    echo stat command not installed. Please install it first, then re-run this script.
+    exit 1
+fi
+
+OFS=`stat --printf="%s" install`
+
+mkdir -p $BaseDir > /dev/null 2>&1
+git pull https://github.com/rapmd73/JackrabbitRelay
+cp * /home/JackrabbitRelay2 > /dev/null 2>&1
+/home/GitHub/JackrabbitRelay/UpdatePlaceOrder
+
+# Do NOT copy the Config folder
+mkdir -p $BaseDir/Config > /dev/null 2>&1
+
+for d in Base Base/Library Data Extras Logs Ledger ; do
+    mkdir -p $BaseDir/$d > /dev/null 2>&1
+    cp -r /home/GitHub/JackrabbitRelay/$d/* $BaseDir/$d > /dev/null 2>&1
+done
+
+if [ x$1 != 'xnopull' ] ; then
+    python3 -m pip install --upgrade pip
+
+    for i in `cat requirements.txt` ; do
+        $pip3 install -U $i
+    done
+
+    for i in $BaseDir/Data/*.symbolmap ; do
+        N=`echo $i | cut -d/ -f5 | cut -d. -f1`
+        A=`echo $i | cut -d/ -f5 | cut -d. -f2`
+        $BaseDir/Extras/TV2Exchange $N $A
+    done
+fi
+
+NFS=`stat --printf="%s" /home/GitHub/JackrabbitRelay/install`
+
+if [ "$NFS" != "$OFS" ] ; then
+    echo Running update again...
+    /home/GitHub/JackrabbitRelay/install nopull
+fi
+
+deactivate
